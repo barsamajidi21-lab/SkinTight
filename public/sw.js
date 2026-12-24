@@ -1,4 +1,4 @@
-const CACHE_NAME = 'skin-tight-cache-v2026.05.26.2';
+const CACHE_NAME = 'skin-tight-cache-v2026.12.24.1';
 const PRECACHE_ASSETS = [
   '/',
   '/index.html',
@@ -41,14 +41,23 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
 
-  // 1. Only handle GET requests
-  if (event.request.method !== 'GET') {
+  // 1. Only handle same-origin GET requests
+  if (event.request.method !== 'GET' || url.origin !== self.location.origin) {
     return;
   }
 
-  // 2. DO NOT intercept or cache API requests, Firebase requests, or OneSignal SDK workers/requests
+  // 2. DO NOT intercept or cache API, Vite dev modules, source files, or third-party requests
   if (
     url.pathname.includes('/api/') ||
+    url.pathname.startsWith('/src/') ||
+    url.pathname.startsWith('/node_modules/') ||
+    url.pathname.startsWith('/@') ||
+    url.pathname.endsWith('.ts') ||
+    url.pathname.endsWith('.tsx') ||
+    url.pathname.endsWith('.jsx') ||
+    url.searchParams.has('v') ||
+    url.searchParams.has('t') ||
+    url.searchParams.has('import') ||
     url.hostname.includes('firebase') ||
     url.hostname.includes('googleapis') ||
     url.hostname.includes('onesignal') ||

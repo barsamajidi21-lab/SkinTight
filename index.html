@@ -76,109 +76,124 @@
     <!-- Privacy & Security: Third-party tracking and advertising scripts removed -->
     <script>
       if ('serviceWorker' in navigator) {
-        let refreshing = false;
-        const hadController = Boolean(navigator.serviceWorker.controller);
+        const isDevHost =
+          window.location.hostname === 'localhost' ||
+          window.location.hostname === '127.0.0.1' ||
+          window.location.hostname.startsWith('ais-dev-');
 
-        // Custom update banner styles and presentation logic
-        function showRefreshBanner() {
-          if (document.getElementById('pwa-refresh-banner')) return;
-          
-          const banner = document.createElement('div');
-          banner.id = 'pwa-refresh-banner';
-          banner.style.position = 'fixed';
-          banner.style.top = '24px';
-          banner.style.left = '50%';
-          banner.style.transform = 'translate(-50%, -20px)';
-          banner.style.zIndex = '99999';
-          banner.style.background = 'rgba(6, 8, 24, 0.95)';
-          banner.style.border = '1px solid rgba(45, 212, 191, 0.3)';
-          banner.style.padding = '14px 28px';
-          banner.style.borderRadius = '18px';
-          banner.style.color = '#f8fafc';
-          banner.style.fontFamily = '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", sans-serif';
-          banner.style.fontSize = '14px';
-          banner.style.fontWeight = '600';
-          banner.style.display = 'flex';
-          banner.style.alignItems = 'center';
-          banner.style.gap = '12px';
-          banner.style.boxShadow = '0 10px 30px rgba(0, 0, 0, 0.6), 0 0 30px rgba(45, 212, 191, 0.15)';
-          banner.style.backdropFilter = 'blur(16px)';
-          banner.style.webkitBackdropFilter = 'blur(16px)';
-          banner.style.opacity = '0';
-          banner.style.transition = 'opacity 0.4s ease, transform 0.4s cubic-bezier(0.16, 1, 0.3, 1)';
-          
-          // Custom Spinner svg wrapper
-          const spinner = document.createElement('div');
-          spinner.style.width = '18px';
-          spinner.style.height = '18px';
-          spinner.style.border = '2.5px solid rgba(45, 212, 191, 0.2)';
-          spinner.style.borderTopColor = '#2dd4bf';
-          spinner.style.borderRadius = '50%';
-          spinner.style.animation = 'pwa-spin 0.8s linear infinite';
-          
-          const spinStyle = document.createElement('style');
-          spinStyle.id = 'pwa-spin-style';
-          spinStyle.innerHTML = `
-            @keyframes pwa-spin {
-              to { transform: rotate(360deg); }
-            }
-          `;
-          document.head.appendChild(spinStyle);
-          
-          const text = document.createElement('span');
-          text.innerText = 'New version available — refreshing…';
-          text.style.letterSpacing = '-0.01em';
-          
-          banner.appendChild(spinner);
-          banner.appendChild(text);
-          document.body.appendChild(banner);
-          
-          // Trigger reflow to initiate entry animation
-          banner.offsetHeight;
-          banner.style.opacity = '1';
-          banner.style.transform = 'translate(-50%, 0)';
-        }
-
-        // Listener to handle immediate worker update activate -> refresh trigger
-        navigator.serviceWorker.addEventListener('controllerchange', () => {
-          if (refreshing) return;
-          
-          // Only auto-reload if the page was previously controlled by a service worker
-          // (meaning it's an update, not the initial service worker registering)
-          if (hadController) {
-            refreshing = true;
-            showRefreshBanner();
-            setTimeout(() => {
+        if (isDevHost) {
+          // Never run caching service workers on Vite dev servers; purge any stale SW/caches
+          // that could serve mismatched React chunks across dev restarts.
+          const hadController = Boolean(navigator.serviceWorker.controller);
+          Promise.all([
+            navigator.serviceWorker.getRegistrations().then(regs =>
+              Promise.all(regs.map(reg => reg.unregister()))
+            ),
+            'caches' in window
+              ? caches.keys().then(keys => Promise.all(keys.map(k => caches.delete(k))))
+              : Promise.resolve(),
+          ]).then(() => {
+            if (hadController && !sessionStorage.getItem('sw_dev_cleanup_reloaded')) {
+              sessionStorage.setItem('sw_dev_cleanup_reloaded', '1');
               window.location.reload();
-            }, 1800);
+            }
+          }).catch(() => {});
+        } else {
+          let refreshing = false;
+          const hadController = Boolean(navigator.serviceWorker.controller);
+
+          function showRefreshBanner() {
+            if (document.getElementById('pwa-refresh-banner')) return;
+
+            const banner = document.createElement('div');
+            banner.id = 'pwa-refresh-banner';
+            banner.style.position = 'fixed';
+            banner.style.top = '24px';
+            banner.style.left = '50%';
+            banner.style.transform = 'translate(-50%, -20px)';
+            banner.style.zIndex = '99999';
+            banner.style.background = 'rgba(6, 8, 24, 0.95)';
+            banner.style.border = '1px solid rgba(45, 212, 191, 0.3)';
+            banner.style.padding = '14px 28px';
+            banner.style.borderRadius = '18px';
+            banner.style.color = '#f8fafc';
+            banner.style.fontFamily = '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", sans-serif';
+            banner.style.fontSize = '14px';
+            banner.style.fontWeight = '600';
+            banner.style.display = 'flex';
+            banner.style.alignItems = 'center';
+            banner.style.gap = '12px';
+            banner.style.boxShadow = '0 10px 30px rgba(0, 0, 0, 0.6), 0 0 30px rgba(45, 212, 191, 0.15)';
+            banner.style.backdropFilter = 'blur(16px)';
+            banner.style.webkitBackdropFilter = 'blur(16px)';
+            banner.style.opacity = '0';
+            banner.style.transition = 'opacity 0.4s ease, transform 0.4s cubic-bezier(0.16, 1, 0.3, 1)';
+
+            const spinner = document.createElement('div');
+            spinner.style.width = '18px';
+            spinner.style.height = '18px';
+            spinner.style.border = '2.5px solid rgba(45, 212, 191, 0.2)';
+            spinner.style.borderTopColor = '#2dd4bf';
+            spinner.style.borderRadius = '50%';
+            spinner.style.animation = 'pwa-spin 0.8s linear infinite';
+
+            const spinStyle = document.createElement('style');
+            spinStyle.id = 'pwa-spin-style';
+            spinStyle.innerHTML = `
+              @keyframes pwa-spin {
+                to { transform: rotate(360deg); }
+              }
+            `;
+            document.head.appendChild(spinStyle);
+
+            const text = document.createElement('span');
+            text.innerText = 'New version available — refreshing…';
+            text.style.letterSpacing = '-0.01em';
+
+            banner.appendChild(spinner);
+            banner.appendChild(text);
+            document.body.appendChild(banner);
+
+            banner.offsetHeight;
+            banner.style.opacity = '1';
+            banner.style.transform = 'translate(-50%, 0)';
           }
-        });
 
-        window.addEventListener('load', () => {
-          navigator.serviceWorker.register('/sw.js')
-            .then(reg => {
-              console.log('Service worker registered.', reg);
-              
-              // 1. Periodically query Vercel server for Service Worker updates (every 2 minutes)
-              setInterval(() => {
-                reg.update().catch(err => console.debug('Periodic sw update check skipped:', err));
-              }, 120 * 1000);
+          navigator.serviceWorker.addEventListener('controllerchange', () => {
+            if (refreshing) return;
+            if (hadController) {
+              refreshing = true;
+              showRefreshBanner();
+              setTimeout(() => {
+                window.location.reload();
+              }, 1800);
+            }
+          });
 
-              // 2. Proactively check for newer versions when page is focused or visible
-              document.addEventListener('visibilitychange', () => {
-                if (document.visibilityState === 'visible') {
-                  reg.update().catch(err => console.debug('Focus-driven sw update check skipped:', err));
-                }
-              });
-            })
-            .catch(err => console.log('Service worker registration failed.', err));
-        });
+          window.addEventListener('load', () => {
+            navigator.serviceWorker.register('/sw.js')
+              .then(reg => {
+                console.log('Service worker registered.', reg);
+
+                setInterval(() => {
+                  reg.update().catch(err => console.debug('Periodic sw update check skipped:', err));
+                }, 120 * 1000);
+
+                document.addEventListener('visibilitychange', () => {
+                  if (document.visibilityState === 'visible') {
+                    reg.update().catch(err => console.debug('Focus-driven sw update check skipped:', err));
+                  }
+                });
+              })
+              .catch(err => console.log('Service worker registration failed.', err));
+          });
+        }
       }
     </script>
   </head>
   <body>
     <div id="root"></div>
-    <script type="module" src="/src/main.tsx?v=5"></script>
+    <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
 

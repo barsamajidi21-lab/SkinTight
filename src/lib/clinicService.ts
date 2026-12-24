@@ -181,7 +181,7 @@ function createInitialDemoCases(): ClinicCase[] {
       patientEmail: 'patient.a@example.com',
       patientPhone: '(555) 010-0101',
       patientAgeRange: '60+',
-      dateSubmitted: hoursAgo(5.5),
+      dateSubmitted: hoursAgo(3.5),
       color: 'red',
       why: [
         'Bleeding without injury reported',
@@ -214,7 +214,7 @@ function createInitialDemoCases(): ClinicCase[] {
       patientEmail: 'patient.b@example.com',
       patientPhone: '(555) 010-0102',
       patientAgeRange: '40-59',
-      dateSubmitted: hoursAgo(26),
+      dateSubmitted: hoursAgo(2),
       color: 'red',
       why: [
         'New dark or multicolored spot in an adult over 40',
@@ -239,7 +239,7 @@ function createInitialDemoCases(): ClinicCase[] {
       },
       patientSummary: 'Fictional demo patient age 40–59 with prior melanoma history reporting a new multi-colored spot on the upper back.',
       status: 'reviewed',
-      reviewedAt: hoursAgo(23),
+      reviewedAt: hoursAgo(1.25),
       statusUpdatedBy: 'Nurse R., RN',
     },
     {
@@ -416,7 +416,7 @@ function createInitialDemoCases(): ClinicCase[] {
       override: {
         originalColor: 'yellow',
         overriddenColor: 'green',
-        reason: 'Confirmed stable benign-appearing spot timeline on phone check-in; scheduled routine exam.',
+        reason: 'Confirmed stable spot on phone check-in; scheduled routine exam.',
         overriddenBy: 'Dr. J., MD',
         timestamp: hoursAgo(206),
       },
@@ -462,7 +462,7 @@ function createInitialDemoAuditLogs(): ClinicAuditLog[] {
       staffName: 'Nurse R., RN',
       staffRole: 'clinic_staff',
       details: 'Case status changed from NEW to REVIEWED.',
-      timestamp: hoursAgo(23),
+      timestamp: hoursAgo(1.25),
     },
   ];
 }

@@ -132,7 +132,7 @@ export const ClinicDashboard: React.FC<ClinicDashboardProps> = ({
   const [cases, setCases] = useState<ClinicCase[]>([]);
   const [loadingCases, setLoadingCases] = useState(true);
   const [colorFilter, setColorFilter] = useState<'all' | 'red' | 'yellow' | 'green'>('all');
-  const [statusFilter, setStatusFilter] = useState<'all' | CaseStatus>('all');
+  const [statusFilter, setStatusFilter] = useState<'active' | CaseStatus>('active');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCase, setSelectedCase] = useState<ClinicCase | null>(null);
   const [resolvedCasePhotos, setResolvedCasePhotos] = useState<string[]>([]);
@@ -326,7 +326,7 @@ export const ClinicDashboard: React.FC<ClinicDashboardProps> = ({
     setSelectedCase(null);
     setOverrideModalCase(null);
     setColorFilter('all');
-    setStatusFilter('all');
+    setStatusFilter('active');
     setSearchQuery('');
     await loadData();
     if (activeView === 'audit_log') {
@@ -422,11 +422,16 @@ export const ClinicDashboard: React.FC<ClinicDashboardProps> = ({
     }
   };
 
+  // Scope cases by status filter first (default 'active' = New, Reviewed, Scheduled — hides Closed)
+  const statusScopedCases = cases.filter(c => {
+    if (statusFilter === 'active') return c.status !== 'closed';
+    return c.status === statusFilter;
+  });
+
   // Filtered cases (preserves Red -> Yellow -> Green, longest waiting first from getClinicCases)
-  const filteredCases = cases.filter(c => {
+  const filteredCases = statusScopedCases.filter(c => {
     const activeColor = c.override?.overriddenColor || c.color;
     if (colorFilter !== 'all' && activeColor !== colorFilter) return false;
-    if (statusFilter !== 'all' && c.status !== statusFilter) return false;
     if (searchQuery.trim()) {
       const q = searchQuery.toLowerCase();
       const nameMatch = c.patientName.toLowerCase().includes(q);
@@ -806,7 +811,7 @@ export const ClinicDashboard: React.FC<ClinicDashboardProps> = ({
           >
             <span>Triage Queue</span>
             <span className="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-slate-800 text-slate-300">
-              {cases.length}
+              {cases.filter(c => c.status !== 'closed').length}
             </span>
           </button>
 
@@ -988,7 +993,7 @@ export const ClinicDashboard: React.FC<ClinicDashboardProps> = ({
                           : 'text-slate-400 hover:text-white bg-slate-950/60 border border-slate-800'
                       }`}
                     >
-                      All ({cases.length})
+                      All ({statusScopedCases.length})
                     </button>
                     <button
                       type="button"
@@ -1002,7 +1007,7 @@ export const ClinicDashboard: React.FC<ClinicDashboardProps> = ({
                       <span className="w-2 h-2 rounded-full bg-red-500 shrink-0" />
                       <span>
                         RED (
-                        {cases.filter(c => (c.override?.overriddenColor || c.color) === 'red').length}
+                        {statusScopedCases.filter(c => (c.override?.overriddenColor || c.color) === 'red').length}
                         )
                       </span>
                     </button>
@@ -1018,7 +1023,7 @@ export const ClinicDashboard: React.FC<ClinicDashboardProps> = ({
                       <span className="w-2 h-2 rounded-full bg-amber-500 shrink-0" />
                       <span>
                         YELLOW (
-                        {cases.filter(c => (c.override?.overriddenColor || c.color) === 'yellow').length}
+                        {statusScopedCases.filter(c => (c.override?.overriddenColor || c.color) === 'yellow').length}
                         )
                       </span>
                     </button>
@@ -1034,7 +1039,7 @@ export const ClinicDashboard: React.FC<ClinicDashboardProps> = ({
                       <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" />
                       <span>
                         GREEN (
-                        {cases.filter(c => (c.override?.overriddenColor || c.color) === 'green').length}
+                        {statusScopedCases.filter(c => (c.override?.overriddenColor || c.color) === 'green').length}
                         )
                       </span>
                     </button>
@@ -1042,22 +1047,29 @@ export const ClinicDashboard: React.FC<ClinicDashboardProps> = ({
 
                   <span className="hidden sm:inline text-slate-700">|</span>
 
-                  {/* Status Filter Pills */}
+                  {/* Status Filter Pills (Default: Active = New, Reviewed, Scheduled; Closed hidden until clicked) */}
                   <div className="flex items-center gap-1.5 flex-wrap">
-                    {(['all', 'new', 'reviewed', 'scheduled', 'closed'] as const).map((st) => (
-                      <button
-                        key={st}
-                        type="button"
-                        onClick={() => setStatusFilter(st)}
-                        className={`px-2.5 py-1.5 rounded-xl text-xs font-semibold transition-all whitespace-nowrap shrink-0 cursor-pointer ${
-                          statusFilter === st
-                            ? 'bg-teal-500/20 text-teal-300 border border-teal-500/40'
-                            : 'text-slate-400 hover:text-white bg-slate-950/60 border border-slate-800'
-                        }`}
-                      >
-                        {st === 'all' ? 'All Statuses' : STATUS_LABELS[st]}
-                      </button>
-                    ))}
+                    {(['active', 'new', 'reviewed', 'scheduled', 'closed'] as const).map((st) => {
+                      const closedCount = cases.filter(c => c.status === 'closed').length;
+                      return (
+                        <button
+                          key={st}
+                          type="button"
+                          onClick={() => setStatusFilter(st)}
+                          className={`px-2.5 py-1.5 rounded-xl text-xs font-semibold transition-all whitespace-nowrap shrink-0 cursor-pointer ${
+                            statusFilter === st
+                              ? 'bg-teal-500/20 text-teal-300 border border-teal-500/40'
+                              : 'text-slate-400 hover:text-white bg-slate-950/60 border border-slate-800'
+                          }`}
+                        >
+                          {st === 'active'
+                            ? 'Active (New / Reviewed / Scheduled)'
+                            : st === 'closed'
+                            ? `Closed (${closedCount})`
+                            : STATUS_LABELS[st]}
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
 
